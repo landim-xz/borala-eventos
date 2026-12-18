@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Criar Evento — BoraLá!</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    #adminEditModal form > div[style*="grid-template-columns"] {
+      align-items: end !important;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Cabeçalho -->
+  <header class="navbar">
+    <a href="index.html" class="brand">
+      <img
+        class="brand-logo-img"
+        src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%236B9E78'/%3E%3Crect x='12' y='16' width='40' height='36' rx='8' fill='%23FAF7F2' stroke='%232D3436' stroke-width='3'/%3E%3Cpath d='M12 24 C12 19.5 15.5 16 20 16 H44 C48.5 16 52 19.5 52 24 V27 H12 Z' fill='%23E85C70' stroke='%232D3436' stroke-width='3'/%3E%3Ccircle cx='22' cy='15' r='3' fill='%232D3436'/%3E%3Ccircle cx='42' cy='15' r='3' fill='%232D3436'/%3E%3Cpolygon points='32,31 34.5,36 40,36.8 36,40.6 37,46 32,43.3 27,46 28,40.6 24,36.8 29.5,36' fill='%23F4C563' stroke='%232D3436' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E"
+        alt="Logo BoraLá!"
+      />
+      <span>BoraLá!</span>
+    </a>
+
+    <nav class="nav-links">
+      <a href="index.html" class="nav-link">Início & Eventos</a>
+      <a href="criar-evento.html" class="nav-link active">Criar Evento</a>
+      <a href="meus-eventos.html" class="nav-link">Meus Eventos & Convites</a>
+    </nav>
+
+    <div class="nav-actions">
+      <div id="syncStatusBadge" class="sync-status-badge" title="Status de sincronização"></div>
+      <button id="themeToggleBtn" class="btn btn-icon" onclick="toggleTheme()"></button>
+      <div id="navAuthArea"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="studio-layout">
+      <section class="section-card">
+        <h2>Criar & Personalizar Evento</h2>
+        <p style="color: var(--text-secondary); margin-bottom: 1.5rem;">
+          Personalize cores, categoria, ícones ilustrados, defina o limite de convidados (com fila de espera automática), escolha os dias e configure horários individuais.
+        </p>
+
+        <form id="createEventForm" onsubmit="handleCreateEvent(event)">
+          <div style="display: grid; grid-template-columns: 1.4fr 0.8fr; gap: 1rem; align-items: end;">
+            <div class="form-group">
+              <label>Nome do Evento</label>
+              <input type="text" id="evTitle" class="form-control" placeholder="Ex: Encontro de Fim de Semana" required oninput="updateLivePreview()" />
+            </div>
+            <div class="form-group">
+              <label>Categoria do Evento</label>
+              <select id="evCategory" class="form-control" onchange="updateLivePreview()">
+                <option value="Festa">Festa</option>
+                <option value="Show">Show</option>
+                <option value="Churrasco">Churrasco</option>
+                <option value="Acadêmico/Workshop">Acadêmico/Workshop</option>
+                <option value="Esporte">Esporte</option>
+                <option value="Reunião">Reunião</option>
+                <option value="Geral">Geral</option>
+                <option value="Outros">Outros</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 1rem; align-items: end;">
+            <div class="form-group">
+              <label>Privacidade do Evento</label>
+              <select id="evPrivacy" class="form-control" onchange="updateLivePreview()">
+                <option value="public">Público (Aparece no feed)</option>
+                <option value="private">Só para Amigos / Código de Convite</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Máximo de Convidados (Opcional)</label>
+              <input type="number" id="evMaxAttendees" class="form-control" min="0" placeholder="Vazio ou 0 = Sem limite" oninput="updateLivePreview()" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Escolha os Dias do Evento</label>
+            <div class="real-calendar">
+              <div class="calendar-mode-bar">
+                <button type="button" id="modeBtnMulti" class="swatch-btn btn-sm active" onclick="setCalendarMode('multi')">
+                  <img id="iconModeMulti" class="inline-icon-sm" alt="Dias" />
+                  Selecionar Dias / Fins de Semana
+                </button>
+                <button type="button" id="modeBtnRange" class="swatch-btn btn-sm" onclick="setCalendarMode('range')">
+                  <img id="iconModeRange" class="inline-icon-sm" alt="Intervalo" />
+                  Período Contínuo (Início ao Fim)
+                </button>
+              </div>
+
+              <div class="calendar-presets-bar">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="selectUpcomingWeekends(1)">
+                  + Próximo Fim de Semana
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="selectUpcomingWeekends(2)">
+                  + 2 Fins de Semana Seguidos
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="selectAllMonthWeekends()">
+                  + Todos Fins de Semana do Mês
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="clearSelectedDates()">
+                  Limpar
+                </button>
+              </div>
+
+              <div class="cal-header">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="changeMonth(-1)">
+                  <img id="iconChevLeft" class="inline-icon-sm" alt="Anterior" />
+                </button>
+                <strong id="calMonthYearLabel" style="font-size: 1.05rem; text-transform: capitalize;"></strong>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="changeMonth(1)">
+                  <img id="iconChevRight" class="inline-icon-sm" alt="Próximo" />
+                </button>
+              </div>
+
+              <div class="cal-grid">
+                <div class="cal-day-name">Dom</div>
+                <div class="cal-day-name">Seg</div>
+                <div class="cal-day-name">Ter</div>
+                <div class="cal-day-name">Qua</div>
+                <div class="cal-day-name">Qui</div>
+                <div class="cal-day-name">Sex</div>
+                <div class="cal-day-name">Sáb</div>
+              </div>
+              <div class="cal-grid" id="calDatesGrid"></div>
+
+              <div id="selectedDatesChipsContainer" class="selected-dates-chips"></div>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: end;">
+            <div class="form-group">
+              <label>Horário Padrão & Horários por Dia</label>
+              <div style="display:flex; gap:0.45rem; align-items:stretch;">
+                <input type="time" id="evTime" class="form-control" style="width:auto; flex:1; min-width:95px;" value="19:00" required oninput="handleStudioDefaultTimeChange(this.value)" />
+                <button type="button" class="btn btn-secondary" style="white-space:nowrap; padding:0.65rem 0.85rem; font-size:0.88rem;" onclick="openDaySchedulesModal()">
+                  <img id="iconClockBtn" class="inline-icon-sm" alt="Relógio" />
+                  Horários por Dia
+                </button>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Código do Convite (Automático)</label>
+              <div style="display:flex; gap:0.45rem; align-items:stretch;">
+                <input type="text" id="evCode" class="form-control" readonly style="width:auto; flex:1; font-family:monospace; font-weight:800;" />
+                <button type="button" class="btn btn-secondary" style="white-space:nowrap;" onclick="regenerateCode()">Gerar</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Local do Evento</label>
+            <input type="text" id="evLocation" class="form-control" placeholder="Ex: Rua das Flores, 120 - Belo Horizonte" required oninput="updateLivePreview()" />
+          </div>
+
+          <div class="form-group">
+            <label>Descrição do Evento</label>
+            <textarea id="evDesc" class="form-control" rows="3" placeholder="Conte os detalhes do evento, o que levar, etc." required oninput="updateLivePreview()"></textarea>
+          </div>
+
+          <hr style="border: none; border-top: 2px solid var(--border-color); margin: 1.5rem 0;" />
+
+          <h3 style="margin-bottom: 1rem;">Personalização do Cartão</h3>
+
+          <div class="form-group">
+            <label>Tonalidade Pastel & Degradês do Cartão</label>
+            <div class="color-swatch-grid">
+              <button type="button" class="color-pill-btn active" onclick="setCardOption('theme', 'card-theme-crimson', this)">
+                <span class="color-dot" style="background:#F7D6DA;"></span> Vermelho Cereja
+              </button>
+              <button type="button" class="color-pill-btn" onclick="setCardOption('theme', 'card-theme-cobalt', this)">
+                <span class="color-dot" style="background:#D2E4F8;"></span> Azul Safira
+              </button>
+              <button type="button" class="color-pill-btn" onclick="setCardOption('theme', 'card-theme-amethyst', this)">
+                <span class="color-dot" style="background:#E3D6F6;"></span> Roxo Ametista
+              </button>
+              <button type="button" class="color-pill-btn" onclick="setCardOption('theme', 'card-theme-indigo', this)">
+                <span class="color-dot" style="background:#D7DBF5;"></span> Índigo Suave
+              </button>
+              <button type="button" class="color-pill-btn" onclick="setCardOption('theme', 'card-theme-sage', this)">
+                <span class="color-dot" style="background:#DCECE0;"></span> Verde Sálvia
+              </button>
+              <button type="button" class="color-pill-btn" onclick="setCardOption('theme', 'card-theme-mustard', this)">
+                <span class="color-dot" style="background:#F7EAC4;"></span> Amarelo Âmbar
+              </button>
+              <button type="button" class="color-pill-btn" onclick="setCardOption('theme', 'card-theme-terracotta', this)">
+                <span class="color-dot" style="background:#F6DDD3;"></span> Coral Terracota
+              </button>
+              <button type="button" class="color-pill-btn" onclick="setCardOption('theme', 'card-theme-mint', this)">
+                <span class="color-dot" style="background:#D2F0EA;"></span> Turquesa Menta
+              </button>
+              <button type="button" class="color-pill-btn" onclick="setCardOption('theme', 'card-theme-aurora', this)">
+                <span class="color-dot" style="background:linear-gradient(135deg,#D2E4F8,#E3D6F6,#F7D6DA);"></span> Degradê Aurora
+              </button>
+              <button type="button" class="color-pill-btn" onclick="setCardOption('theme', 'card-theme-sunset', this)">
+                <span class="color-dot" style="background:linear-gradient(135deg,#F7D6DA,#F7EAC4);"></span> Degradê Pôr do Sol
+              </button>
+              <button type="button" class="color-pill-btn" onclick="setCardOption('theme', 'card-theme-breeze', this)">
+                <span class="color-dot" style="background:linear-gradient(135deg,#D2F0EA,#D2E4F8);"></span> Degradê Brisa
+              </button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Ícone Ilustrado do Evento (Imagens)</label>
+            <div class="sticker-grid" id="stickerSelectionGrid"></div>
+          </div>
+
+          <div class="form-group">
+            <label>Estilo da Moldura</label>
+            <div class="swatch-list">
+              <button type="button" class="swatch-btn active" onclick="setCardOption('border', 'card-border-solid', this)">Borda Sólida</button>
+              <button type="button" class="swatch-btn" onclick="setCardOption('border', 'card-border-dashed', this)">Tracejada</button>
+              <button type="button" class="swatch-btn" onclick="setCardOption('border', 'card-border-double', this)">Moldura Dupla</button>
+              <button type="button" class="swatch-btn" onclick="setCardOption('border', 'card-border-thick', this)">Destaque Forte</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Textura de Fundo</label>
+            <div class="swatch-list">
+              <button type="button" class="swatch-btn active" onclick="setCardOption('pattern', 'card-pattern-dots', this)">Pontilhado Suave</button>
+              <button type="button" class="swatch-btn" onclick="setCardOption('pattern', 'card-pattern-grid', this)">Quadriculado</button>
+              <button type="button" class="swatch-btn" onclick="setCardOption('pattern', 'card-pattern-none', this)">Liso / Degradê Puro</button>
+            </div>
+          </div>
+
+          <div style="display:flex; gap:0.75rem; flex-wrap:wrap; margin-top:1.5rem;">
+            <button type="submit" class="btn btn-primary" style="flex:1;">
+              Publicar Evento
+            </button>
+            <button type="button" class="btn btn-secondary" onclick="openGoogleCalendarSync()">
+              Sincronizar no Google Agenda
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Pré-visualização ao Vivo do Cartão -->
+      <aside class="section-card" style="position: sticky; top: 96px;">
+        <h3 style="margin-bottom: 0.85rem;">Prévia do Cartão em Tempo Real</h3>
+        <div id="livePreviewContainer"></div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- Modal para Editar Horários de Cada Dia Selecionado -->
+  <div id="daySchedulesModal" class="modal-backdrop">
+    <div class="modal-window modal-lg">
+      <button class="close-modal" onclick="closeDaySchedulesModal()">
+        <img id="iconCloseScheduleModal" class="inline-icon-sm" alt="Fechar" />
+      </button>
+      <h3 style="display:flex; align-items:center; gap:0.5rem;">
+        <img id="iconHeaderScheduleModal" class="inline-icon" alt="Horários" />
+        Horários de Cada Dia Selecionado
+      </h3>
+      <p style="font-size:0.9rem; color:var(--text-secondary); margin:0.4rem 0 1rem;">
+        Defina apenas o <strong>horário de início</strong> ou preencha também o <strong>horário de término</strong> para cada dia do evento.
+      </p>
+
+      <div style="margin-bottom:0.85rem;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="applyDefaultTimeToAllSelectedDays()">
+          Resetar todos os dias para o Horário Padrão
+        </button>
+      </div>
+
+      <div id="daySchedulesModalList" style="max-height:340px; overflow-y:auto;"></div>
+
+      <button type="button" class="btn btn-primary" style="width:100%; margin-top:1rem;" onclick="closeDaySchedulesModal()">
+        Concluir e Salvar Horários
+      </button>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="script.js"></script>
+  <script>
+    const today = new Date();
+    let currentMonth = today.getMonth();
+    let currentYear = today.getFullYear();
+
+    window.selectedDates = new Set();
+    window.customDaySchedules = {};
+    let studioPrevDefaultTime = '19:00';
+    let calendarSelectionMode = 'multi';
+    let rangeStartISO = null;
+
+    const cardConfig = {
+      theme: 'card-theme-crimson',
+      border: 'card-border-solid',
+      pattern: 'card-pattern-dots',
+      sticker: 'party'
+    };
+
+    function formatISO(year, month, day) {
+      return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
+
+    function populateStudioIcons() {
+      document.getElementById('iconModeMulti').src = UI_ICONS.pointer;
+      document.getElementById('iconModeRange').src = UI_ICONS.range;
+      document.getElementById('iconChevLeft').src = UI_ICONS.chevLeft;
+      document.getElementById('iconChevRight').src = UI_ICONS.chevRight;
+      document.getElementById('iconClockBtn').src = UI_ICONS.clock;
+      document.getElementById('iconCloseScheduleModal').src = UI_ICONS.close;
+      document.getElementById('iconHeaderScheduleModal').src = UI_ICONS.clock;
+    }
+
+    function handleStudioDefaultTimeChange(newTime) {
+      if (!newTime) return;
+      Object.keys(window.customDaySchedules).forEach((iso) => {
+        if (!window.customDaySchedules[iso].start || window.customDaySchedules[iso].start === studioPrevDefaultTime) {
+          window.customDaySchedules[iso].start = newTime;
+        }
+      });
+      studioPrevDefaultTime = newTime;
+      updateLivePreview();
+    }
+
+    function openDaySchedulesModal() {
+      renderDaySchedulesModalList();
+      document.getElementById('daySchedulesModal').classList.add('open');
+    }
+
+    function closeDaySchedulesModal() {
+      document.getElementById('daySchedulesModal').classList.remove('open');
+      updateLivePreview();
+    }
+
+    function applyDefaultTimeToAllSelectedDays() {
+      window.customDaySchedules = {};
+      renderDaySchedulesModalList();
+      updateLivePreview();
+      showToast('Todos os dias agora usam o Horário Padrão!');
+    }
+
+    function updateSingleDaySchedule(iso, field, value) {
+      const defTime = document.getElementById('evTime').value || '19:00';
+      if (!window.customDaySchedules[iso]) {
+        window.customDaySchedules[iso] = { start: defTime, end: '' };
+      }
+      window.customDaySchedules[iso][field] = value;
+      updateLivePreview();
+    }
+
+    function renderDaySchedulesModalList() {
+      const container = document.getElementById('daySchedulesModalList');
+      const sorted = Array.from(window.selectedDates).sort();
+      const defTime = document.getElementById('evTime').value || '19:00';
+
+      container.innerHTML = sorted
+        .map((iso) => {
+          const sc = window.customDaySchedules[iso] || { start: defTime, end: '' };
+          return `
+            <div class="schedule-day-row">
+              <strong>Dia ${formatDateBR(iso)}</strong>
+              <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+                <label style="margin:0; font-size:0.84rem;">Início:</label>
+                <input type="time" class="form-control" style="width:125px; padding:0.4rem;" value="${sc.start || defTime}" onchange="updateSingleDaySchedule('${iso}', 'start', this.value)" />
+                <label style="margin:0; font-size:0.84rem;">Fim (opcional):</label>
+                <input type="time" class="form-control" style="width:125px; padding:0.4rem;" value="${sc.end || ''}" onchange="updateSingleDaySchedule('${iso}', 'end', this.value)" />
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function setCalendarMode(mode) {
+      calendarSelectionMode = mode;
+      rangeStartISO = null;
+      document.getElementById('modeBtnMulti').classList.toggle('active', mode === 'multi');
+      document.getElementById('modeBtnRange').classList.toggle('active', mode === 'range');
+      renderCalendarGrid();
+    }
+
+    function selectUpcomingWeekends(weekendCount) {
+      window.selectedDates.clear();
+      const cursor = new Date(currentYear, currentMonth, 1);
+      if (currentYear === today.getFullYear() && currentMonth === today.getMonth()) {
+        cursor.setDate(today.getDate());
+      }
+
+      let weekendsFound = 0;
+      while (weekendsFound < weekendCount) {
+        const dayOfWeek = cursor.getDay();
+        if (dayOfWeek === 6) {
+          const satISO = formatISO(cursor.getFullYear(), cursor.getMonth(), cursor.getDate());
+          window.selectedDates.add(satISO);
+
+          const sun = new Date(cursor);
+          sun.setDate(sun.getDate() + 1);
+          const sunISO = formatISO(sun.getFullYear(), sun.getMonth(), sun.getDate());
+          window.selectedDates.add(sunISO);
+
+          weekendsFound++;
+          cursor.setDate(cursor.getDate() + 2);
+        } else if (dayOfWeek === 0 && weekendsFound === 0) {
+          const sunISO = formatISO(cursor.getFullYear(), cursor.getMonth(), cursor.getDate());
+          window.selectedDates.add(sunISO);
+          weekendsFound++;
+          cursor.setDate(cursor.getDate() + 1);
+        } else {
+          cursor.setDate(cursor.getDate() + 1);
+        }
+      }
+      renderCalendarGrid();
+      updateLivePreview();
+      showToast(`${weekendCount} fim(ns) de semana selecionado(s)!`);
+    }
+
+    function selectAllMonthWeekends() {
+      const totalDays = new Date(currentYear, currentMonth + 1, 0).getDate();
+      for (let d = 1; d <= totalDays; d++) {
+        const dt = new Date(currentYear, currentMonth, d);
+        if (dt.getDay() === 0 || dt.getDay() === 6) {
+          window.selectedDates.add(formatISO(currentYear, currentMonth, d));
+        }
+      }
+      renderCalendarGrid();
+      updateLivePreview();
+      showToast('Todos os fins de semana deste mês foram adicionados!');
+    }
+
+    function clearSelectedDates() {
+      const isoToday = formatISO(today.getFullYear(), today.getMonth(), today.getDate());
+      window.selectedDates.clear();
+      window.selectedDates.add(isoToday);
+      window.customDaySchedules = {};
+      rangeStartISO = null;
+      renderCalendarGrid();
+      updateLivePreview();
+    }
+
+    function removeSingleDateChip(isoDate) {
+      if (window.selectedDates.size <= 1) {
+        showToast('O evento precisa ter pelo menos 1 dia selecionado.');
+        return;
+      }
+      window.selectedDates.delete(isoDate);
+      delete window.customDaySchedules[isoDate];
+      renderCalendarGrid();
+      updateLivePreview();
+    }
+
+    function renderSelectedDateChips() {
+      const container = document.getElementById('selectedDatesChipsContainer');
+      const sorted = Array.from(window.selectedDates).sort();
+      const weekNames = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+
+      container.innerHTML = sorted
+        .map((iso) => {
+          const [y, m, d] = iso.split('-').map(Number);
+          const dt = new Date(y, m - 1, d);
+          const wk = weekNames[dt.getDay()];
+          return `
+            <span class="date-chip">
+              ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')} (${wk})
+              <button type="button" onclick="removeSingleDateChip('${iso}')" title="Remover dia">
+                <img src="${UI_ICONS.close}" class="inline-icon-sm" alt="Remover" />
+              </button>
+            </span>
+          `;
+        })
+        .join('');
+    }
+
+    function renderStickerPicker() {
+      const grid = document.getElementById('stickerSelectionGrid');
+      grid.innerHTML = Object.entries(EVENT_STICKERS)
+        .map(([key, item]) => `
+          <button
+            type="button"
+            class="sticker-card-btn ${key === cardConfig.sticker ? 'active' : ''}"
+            onclick="setCardOption('sticker', '${key}', this)"
+          >
+            <img src="${item.src}" alt="${item.label}" />
+            <span>${item.label}</span>
+          </button>
+        `)
+        .join('');
+    }
+
+    function initStudio() {
+      populateStudioIcons();
+      const isoToday = formatISO(today.getFullYear(), today.getMonth(), today.getDate());
+      window.selectedDates.add(isoToday);
+      renderStickerPicker();
+      regenerateCode();
+      renderCalendarGrid();
+      updateLivePreview();
+    }
+
+    function changeMonth(offset) {
+      currentMonth += offset;
+      if (currentMonth < 0) {
+        currentMonth = 11;
+        currentYear--;
+      } else if (currentMonth > 11) {
+        currentMonth = 0;
+        currentYear++;
+      }
+      renderCalendarGrid();
+    }
+
+    function renderCalendarGrid() {
+      const monthLabel = document.getElementById('calMonthYearLabel');
+      const grid = document.getElementById('calDatesGrid');
+
+      const dateObj = new Date(currentYear, currentMonth, 1);
+      monthLabel.textContent = new Intl.DateTimeFormat('pt-BR', {
+        month: 'long',
+        year: 'numeric'
+      }).format(dateObj);
+
+      const firstDayIndex = dateObj.getDay();
+      const totalDays = new Date(currentYear, currentMonth + 1, 0).getDate();
+
+      let html = '';
+      for (let i = 0; i < firstDayIndex; i++) {
+        html += `<div class="cal-day empty"></div>`;
+      }
+
+      for (let day = 1; day <= totalDays; day++) {
+        const iso = formatISO(currentYear, currentMonth, day);
+        const dayOfWeek = new Date(currentYear, currentMonth, day).getDay();
+        const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+        const isToday =
+          day === today.getDate() &&
+          currentMonth === today.getMonth() &&
+          currentYear === today.getFullYear();
+        const isSelected = window.selectedDates.has(iso);
+        const isRangeStart = rangeStartISO === iso;
+
+        html += `
+          <div class="cal-day ${isWeekend ? 'weekend' : ''} ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''} ${isRangeStart ? 'range-start' : ''}"
+               onclick="selectCalendarDate('${iso}')">
+            ${day}
+          </div>
+        `;
+      }
+      grid.innerHTML = html;
+      renderSelectedDateChips();
+    }
+
+    function selectCalendarDate(isoDate) {
+      if (calendarSelectionMode === 'range') {
+        if (!rangeStartISO) {
+          rangeStartISO = isoDate;
+          window.selectedDates.clear();
+          window.selectedDates.add(isoDate);
+          showToast('Agora clique na data final do período!');
+        } else {
+          const [y1, m1, d1] = rangeStartISO.split('-').map(Number);
+          const [y2, m2, d2] = isoDate.split('-').map(Number);
+          let start = new Date(y1, m1 - 1, d1);
+          let end = new Date(y2, m2 - 1, d2);
+          if (start > end) [start, end] = [end, start];
+
+          const cursor = new Date(start);
+          while (cursor <= end) {
+            window.selectedDates.add(
+              formatISO(cursor.getFullYear(), cursor.getMonth(), cursor.getDate())
+            );
+            cursor.setDate(cursor.getDate() + 1);
+          }
+          rangeStartISO = null;
+        }
+      } else {
+        if (window.selectedDates.has(isoDate)) {
+          if (window.selectedDates.size > 1) {
+            window.selectedDates.delete(isoDate);
+            delete window.customDaySchedules[isoDate];
+          } else {
+            showToast('O evento precisa de pelo menos 1 dia selecionado!');
+          }
+        } else {
+          window.selectedDates.add(isoDate);
+        }
+      }
+
+      renderCalendarGrid();
+      updateLivePreview();
+    }
+
+    function regenerateCode() {
+      document.getElementById('evCode').value = generateInviteCode();
+      updateLivePreview();
+    }
+
+    function setCardOption(key, value, btnEl) {
+      cardConfig[key] = value;
+      const parent = btnEl.parentElement;
+      parent.querySelectorAll('button').forEach((b) => b.classList.remove('active'));
+      btnEl.classList.add('active');
+      updateLivePreview();
+    }
+
+    function updateLivePreview() {
+      const user = getCurrentUser();
+      const title = document.getElementById('evTitle').value.trim() || 'Nome do Seu Evento';
+      const category = document.getElementById('evCategory').value || 'Festa';
+      const datesArr = Array.from(window.selectedDates).sort();
+      const dateDisplay = formatMultiDates(datesArr);
+      const time = document.getElementById('evTime').value || '19:00';
+      const location = document.getElementById('evLocation').value.trim() || 'Local a definir';
+      const description = document.getElementById('evDesc').value.trim() || 'A descrição do seu evento aparecerá aqui no cartão personalizado...';
+      const privacy = document.getElementById('evPrivacy').value;
+      const maxGuests = Number(document.getElementById('evMaxAttendees').value || 0);
+      const code = document.getElementById('evCode').value;
+
+      const stickerImg = getStickerSrc(cardConfig.sticker);
+      const privacyIcon = privacy === 'public' ? UI_ICONS.globe : UI_ICONS.lock;
+      const scheduleSummaryHTML = renderDaySchedulesSummaryHTML(datesArr, time, window.customDaySchedules);
+      const capacityLabel = maxGuests > 0 ? `1 / ${maxGuests} vagas` : `1 (Sem limite)`;
+      const progressBarHTML = maxGuests > 0 ? renderCapacityProgressBarHTML(1, maxGuests, 0) : '';
+
+      const previewContainer = document.getElementById('livePreviewContainer');
+      previewContainer.innerHTML = `
+        <article class="event-card ${cardConfig.theme} ${cardConfig.border} ${cardConfig.pattern}">
+          <div class="event-header">
+            <div class="event-sticker">
+              <img src="${stickerImg}" alt="Ícone do Evento" />
+            </div>
+            <div style="display:flex; gap:0.4rem; flex-wrap:wrap; justify-content:flex-end;">
+              <span class="badge badge-category">
+                <img src="${UI_ICONS.tag}" alt="Categoria" />
+                ${category}
+              </span>
+              <span class="badge">
+                <img src="${privacyIcon}" alt="Privacidade" />
+                ${privacy === 'public' ? 'Público' : 'Só Convite'}
+              </span>
+            </div>
+          </div>
+          <h3 class="event-title">${title}</h3>
+          <div class="event-meta">
+            <div class="meta-row">
+              <img src="${UI_ICONS.calendar}" class="meta-icon-img" alt="Calendário" />
+              <div style="flex:1;">
+                <strong>${dateDisplay}</strong> ${scheduleSummaryHTML}
+              </div>
+            </div>
+            <div class="meta-row">
+              <img src="${UI_ICONS.location}" class="meta-icon-img" alt="Localização" />
+              <span>${location}</span>
+            </div>
+            <div class="meta-row">
+              <img src="${UI_ICONS.organizer}" class="meta-icon-img" alt="Organizador" />
+              <span>Organizado por: <strong>${user ? user.name : 'Você'}</strong></span>
+            </div>
+          </div>
+          <p class="event-desc">${description}</p>
+          <div class="event-code-row">
+            <div class="event-code-tag" style="margin-bottom:0;">
+              <img src="${UI_ICONS.key}" alt="Código" />
+              <span>Convite: <strong>${code}</strong></span>
+            </div>
+          </div>
+          <div class="attendees-box" style="margin-top:0.85rem;">
+            <small style="font-weight:800; color:#2D3436;">Confirmados (${capacityLabel}):</small>
+            ${progressBarHTML}
+          </div>
+        </article>
+      `;
+    }
+
+    function openGoogleCalendarSync() {
+      const title = document.getElementById('evTitle').value || 'Evento BoraLá';
+      const description = document.getElementById('evDesc').value || '';
+      const location = document.getElementById('evLocation').value || '';
+      const time = document.getElementById('evTime').value || '19:00';
+      const datesArr = Array.from(window.selectedDates).sort();
+
+      const url = buildGoogleCalendarUrl({
+        title,
+        description,
+        location,
+        dates: datesArr,
+        time
+      });
+      window.open(url, '_blank');
+    }
+
+    async function handleCreateEvent(e) {
+      e.preventDefault();
+      const user = getCurrentUser();
+      if (!user) {
+        openHeaderModal('login');
+        showToast('Faça login primeiro para criar seu evento!');
+        return;
+      }
+
+      const datesArr = Array.from(window.selectedDates).sort();
+      const defaultTime = document.getElementById('evTime').value || '19:00';
+      const finalSchedules = {};
+      datesArr.forEach((iso) => {
+        const sc = window.customDaySchedules[iso];
+        if (sc && ((sc.start && sc.start !== defaultTime) || sc.end)) {
+          finalSchedules[iso] = { start: sc.start || defaultTime, end: sc.end || '' };
+        }
+      });
+
+      const maxGuestsVal = Math.max(0, Number(document.getElementById('evMaxAttendees').value || 0));
+      const nowISO = new Date().toISOString();
+
+      const newEvent = {
+        id: 'evt-' + Date.now(),
+        createdAt: Date.now(),
+        code: document.getElementById('evCode').value,
+        title: document.getElementById('evTitle').value.trim(),
+        category: document.getElementById('evCategory').value || 'Geral',
+        dates: datesArr,
+        time: defaultTime,
+        daySchedules: finalSchedules,
+        maxAttendees: maxGuestsVal,
+        location: document.getElementById('evLocation').value.trim(),
+        description: document.getElementById('evDesc').value.trim(),
+        privacy: document.getElementById('evPrivacy').value,
+        hostName: user.name,
+        hostEmail: user.email,
+        theme: cardConfig.theme,
+        border: cardConfig.border,
+        pattern: cardConfig.pattern,
+        sticker: cardConfig.sticker,
+        attendees: [user.name],
+        attendeeTimestamps: { [user.name]: nowISO },
+        checkIns: [],
+        waitlist: [],
+        bannedAttendees: []
+      };
+
+      const events = getInitialEvents();
+      events.unshift(newEvent);
+      await saveEvents(events);
+
+      showToast(`Evento criado! Código: ${newEvent.code}`);
+      setTimeout(() => {
+        window.location.href = 'meus-eventos.html';
+      }, 900);
+    }
+
+    document.addEventListener('DOMContentLoaded', initStudio);
+  </script>
+</body>
+</html>

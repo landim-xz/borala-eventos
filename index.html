@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BoraLá! — Organizador de Eventos</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    #adminEditModal form > div[style*="grid-template-columns"] {
+      align-items: end !important;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Cabeçalho -->
+  <header class="navbar">
+    <a href="index.html" class="brand">
+      <img
+        class="brand-logo-img"
+        src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%236B9E78'/%3E%3Crect x='12' y='16' width='40' height='36' rx='8' fill='%23FAF7F2' stroke='%232D3436' stroke-width='3'/%3E%3Cpath d='M12 24 C12 19.5 15.5 16 20 16 H44 C48.5 16 52 19.5 52 24 V27 H12 Z' fill='%23E85C70' stroke='%232D3436' stroke-width='3'/%3E%3Ccircle cx='22' cy='15' r='3' fill='%232D3436'/%3E%3Ccircle cx='42' cy='15' r='3' fill='%232D3436'/%3E%3Cpolygon points='32,31 34.5,36 40,36.8 36,40.6 37,46 32,43.3 27,46 28,40.6 24,36.8 29.5,36' fill='%23F4C563' stroke='%232D3436' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E"
+        alt="Logo BoraLá!"
+      />
+      <span>BoraLá!</span>
+    </a>
+
+    <nav class="nav-links" id="mainNavLinks">
+      <a href="index.html" class="nav-link active">Início & Eventos</a>
+      <a href="criar-evento.html" class="nav-link">Criar Evento</a>
+      <a href="meus-eventos.html" class="nav-link">Meus Eventos & Convites</a>
+    </nav>
+
+    <div class="nav-actions">
+      <div id="syncStatusBadge" class="sync-status-badge" title="Status de sincronização"></div>
+      <button id="themeToggleBtn" class="btn btn-icon" onclick="toggleTheme()" title="Alternar Modo Escuro"></button>
+      <div id="navAuthArea"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Caixa de Convite -->
+    <section class="section-card invite-box">
+      <h2>Tem um código ou link de convite?</h2>
+      <p style="color: var(--text-secondary); margin-top: 0.35rem;">
+        Insira o código no padrão <strong>XXXX-XXXX-1234</strong> para abrir o evento diretamente (funciona mesmo sem login).
+      </p>
+
+      <form class="invite-input-group" onsubmit="handleMainInviteSubmit(event)">
+        <input
+          type="text"
+          id="mainInviteCodeInput"
+          class="code-input"
+          placeholder="XXXX-XXXX-1234"
+          maxlength="14"
+          required
+        />
+        <button type="submit" class="btn btn-primary">Acessar Convite</button>
+      </form>
+    </section>
+
+    <!-- Área exclusiva para Convidado sem login ou Busca por Código -->
+    <div id="guestExclusiveView" style="display: none;"></div>
+
+    <!-- Feed de Eventos Públicos com Barra de Pesquisa, Filtro de Categoria e Ordenação -->
+    <section id="publicFeedSection" class="section-card">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+          <h2 id="feedTitleHeading" style="display:flex; align-items:center; gap:0.5rem;">Feed de Eventos Públicos</h2>
+          <p id="feedSubtitleText" style="color: var(--text-secondary); font-size: 0.95rem;">
+            Eventos abertos para a comunidade do BoraLá!
+          </p>
+        </div>
+        <a href="criar-evento.html" class="btn btn-secondary">+ Criar Novo Evento</a>
+      </div>
+
+      <!-- Barra de Pesquisa Combinada + Categoria + Ordenação -->
+      <div class="feed-filters-row">
+        <div class="search-bar-wrapper" style="flex: 2; min-width: 240px; margin: 0;">
+          <img id="searchFeedIcon" class="search-bar-icon" alt="Pesquisar" />
+          <input
+            type="search"
+            id="publicSearchInput"
+            class="search-bar-input"
+            placeholder="Pesquisar eventos pelo nome, local ou código..."
+            oninput="renderHomeFeed()"
+          />
+        </div>
+
+        <div class="filter-select-wrapper">
+          <select id="publicCategoryFilter" class="form-control filter-select" onchange="renderHomeFeed()" aria-label="Filtrar por Categoria">
+            <option value="ALL">Todas as Categorias</option>
+            <option value="Festa">Festa</option>
+            <option value="Show">Show</option>
+            <option value="Churrasco">Churrasco</option>
+            <option value="Acadêmico/Workshop">Acadêmico/Workshop</option>
+            <option value="Esporte">Esporte</option>
+            <option value="Reunião">Reunião</option>
+            <option value="Geral">Geral</option>
+            <option value="Outros">Outros</option>
+          </select>
+        </div>
+
+        <div class="filter-select-wrapper">
+          <select id="publicSortFilter" class="form-control filter-select" onchange="renderHomeFeed()" aria-label="Ordenar Eventos">
+            <option value="upcoming">Ordenar: Mais próximos</option>
+            <option value="vacancies">Ordenar: Mais vagas disponíveis</option>
+            <option value="newest">Ordenar: Recém-criados</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="publicEventsContainer"></div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="script.js"></script>
+  <script>
+    // Personaliza os nomes do botão de Check-in e do Modal de Convidados sem precisar alterar o script.js
+    if (typeof window.renderEventCardHTML === 'function') {
+      const _origRenderCard = window.renderEventCardHTML;
+      window.renderEventCardHTML = function(ev) {
+        return _origRenderCard(ev)
+          .replace('Portaria Check-in, Fila de Espera e Exportação (.TXT / .CSV)', 'Ver lista de presença, fazer check-in e exportar')
+          .replace('Portaria / Fila / Exportar', 'Convidados & Check-in')
+          .replace('Lista & Fila (.TXT / .CSV)', 'Lista de Convidados');
+      };
+    }
+
+    const mainCodeInput = document.getElementById('mainInviteCodeInput');
+    applyCodeMask(mainCodeInput);
+
+    function handleMainInviteSubmit(e) {
+      e.preventDefault();
+      const code = mainCodeInput.value.trim().toUpperCase();
+      activateInviteCode(code);
+    }
+
+    function getEventFirstDateTimestamp(ev) {
+      const datesArr = ev.dates || (ev.date ? [ev.date] : []);
+      if (!datesArr.length) return Number.MAX_SAFE_INTEGER;
+      const sorted = Array.from(new Set(datesArr)).sort();
+      const timeStr = ev.time || '19:00';
+      const parsed = Date.parse(`${sorted[0]}T${timeStr}:00`);
+      return isNaN(parsed) ? Number.MAX_SAFE_INTEGER : parsed;
+    }
+
+    function getEventAvailableVacanciesScore(ev) {
+      const maxLimit = Number(ev.maxAttendees || 0);
+      const confirmedCount = (ev.attendees || []).length;
+      if (maxLimit === 0) return 999999 - confirmedCount;
+      return maxLimit - confirmedCount;
+    }
+
+    function getEventCreatedTimestamp(ev) {
+      if (ev.createdAt) return Number(ev.createdAt);
+      if (ev.id && ev.id.startsWith('evt-')) {
+        const num = Number(ev.id.replace('evt-', ''));
+        if (!isNaN(num)) return num;
+      }
+      return 0;
+    }
+
+    function renderHomeFeed() {
+      const searchIconEl = document.getElementById('searchFeedIcon');
+      if (searchIconEl && !searchIconEl.src) {
+        searchIconEl.src = UI_ICONS.search;
+      }
+
+      const user = getCurrentUser();
+      const canSeePrivate = hasAdminPermission('canViewPrivate', user);
+      const guestCode = getGuestCode();
+      const allEvents = getInitialEvents();
+
+      const guestView = document.getElementById('guestExclusiveView');
+      const publicSection = document.getElementById('publicFeedSection');
+      const publicContainer = document.getElementById('publicEventsContainer');
+      const navLinks = document.getElementById('mainNavLinks');
+      const feedTitle = document.getElementById('feedTitleHeading');
+      const feedSubtitle = document.getElementById('feedSubtitleText');
+
+      const searchQuery = (document.getElementById('publicSearchInput')?.value || '').trim().toLowerCase();
+      const selectedCategory = document.getElementById('publicCategoryFilter')?.value || 'ALL';
+      const selectedSort = document.getElementById('publicSortFilter')?.value || 'upcoming';
+
+      if (guestCode && !user) {
+        const invitedEvent = allEvents.find((e) => e.code.toUpperCase() === guestCode.toUpperCase());
+        if (invitedEvent) {
+          publicSection.style.display = 'none';
+          navLinks.style.display = 'none';
+          guestView.style.display = 'block';
+
+          guestView.innerHTML = `
+            <div class="guest-restriction-banner">
+              <div>
+                <strong>Modo Convidado (Acesso via Convite)</strong>
+                <p style="font-size:0.9rem; color:var(--text-secondary);">
+                  Você está visualizando o evento do convite <code>${invitedEvent.code}</code>. Confirme presença abaixo com seu nome completo ou faça login na sua conta.
+                </p>
+              </div>
+              <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                <button class="btn btn-primary" onclick="promptLoginForInviteEvent('${invitedEvent.id}', '${invitedEvent.code}')">Fazer Login / Criar Conta</button>
+                <button class="btn btn-secondary" onclick="exitGuestMode()">Voltar aos Eventos Públicos</button>
+              </div>
+            </div>
+            <div class="events-grid">
+              ${renderEventCardHTML(invitedEvent)}
+            </div>
+          `;
+          return;
+        }
+      }
+
+      navLinks.style.display = 'flex';
+      publicSection.style.display = 'block';
+
+      if (guestCode && user) {
+        const invitedEvent = allEvents.find((e) => e.code.toUpperCase() === guestCode.toUpperCase());
+        guestView.style.display = invitedEvent ? 'block' : 'none';
+        if (invitedEvent) {
+          guestView.innerHTML = `
+            <div class="section-card" style="border-color: var(--accent-sage);">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-bottom:1rem;">
+                <h3 style="display:flex; align-items:center; gap:0.5rem;">
+                  <img src="${UI_ICONS.key}" class="inline-icon" alt="Convite" />
+                  Evento Aberto pelo Convite (${invitedEvent.code})
+                </h3>
+                <button class="btn btn-secondary btn-sm" onclick="exitGuestMode()">Fechar Destaque do Convite</button>
+              </div>
+              <div class="events-grid">${renderEventCardHTML(invitedEvent)}</div>
+            </div>
+          `;
+        }
+      } else {
+        guestView.style.display = 'none';
+      }
+
+      const baseEvents = canSeePrivate
+        ? allEvents
+        : allEvents.filter((ev) => ev.privacy === 'public');
+
+      const filteredEvents = baseEvents.filter((ev) => {
+        const evCat = normalizeEventCategory(ev.category);
+        const matchesCat = selectedCategory === 'ALL' || evCat.toLowerCase() === selectedCategory.toLowerCase();
+
+        if (!matchesCat) return false;
+        if (!searchQuery) return true;
+
+        const titleMatch = (ev.title || '').toLowerCase().includes(searchQuery);
+        const locMatch = (ev.location || '').toLowerCase().includes(searchQuery);
+        const codeMatch = (ev.code || '').toLowerCase().includes(searchQuery);
+        const catMatch = evCat.toLowerCase().includes(searchQuery);
+        return titleMatch || locMatch || codeMatch || catMatch;
+      });
+
+      const visibleEvents = [...filteredEvents].sort((a, b) => {
+        if (selectedSort === 'upcoming') {
+          return getEventFirstDateTimestamp(a) - getEventFirstDateTimestamp(b);
+        }
+        if (selectedSort === 'vacancies') {
+          return getEventAvailableVacanciesScore(b) - getEventAvailableVacanciesScore(a);
+        }
+        if (selectedSort === 'newest') {
+          return getEventCreatedTimestamp(b) - getEventCreatedTimestamp(a);
+        }
+        return 0;
+      });
+
+      if (canSeePrivate) {
+        feedTitle.innerHTML = `<img src="${UI_ICONS.crown}" class="inline-icon" alt="Admin" /> Todos os Eventos do Site (Visão Admin)`;
+        feedSubtitle.textContent = 'Você possui permissão administrativa para visualizar, filtrar e pesquisar eventos públicos e privados.';
+      } else {
+        feedTitle.textContent = 'Feed de Eventos Públicos';
+        feedSubtitle.textContent = 'Eventos abertos para a comunidade do BoraLá!';
+      }
+
+      if (baseEvents.length === 0) {
+        publicContainer.innerHTML = `
+          <div class="empty-feed-box">
+            <h3>Nenhum evento cadastrado no momento</h3>
+            <p style="color: var(--text-secondary); margin: 0.5rem 0 1.25rem;">
+              Seja o primeiro a criar um evento personalizado e compartilhar com seus amigos!
+            </p>
+            <a href="criar-evento.html" class="btn btn-primary">+ Criar Primeiro Evento</a>
+          </div>
+        `;
+        return;
+      }
+
+      if (visibleEvents.length === 0) {
+        publicContainer.innerHTML = `
+          <div class="empty-feed-box">
+            <h3>Nenhum evento encontrado com os filtros atuais</h3>
+            <p style="color: var(--text-secondary); margin: 0.4rem 0 1rem;">
+              Tente alterar a categoria selecionada ou limpar o campo de pesquisa.
+            </p>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="resetFeedFilters()">
+              Limpar Filtros de Busca
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      publicContainer.innerHTML = `
+        <div class="events-grid">
+          ${visibleEvents.map((ev) => renderEventCardHTML(ev)).join('')}
+        </div>
+      `;
+    }
+
+    function resetFeedFilters() {
+      const searchInput = document.getElementById('publicSearchInput');
+      const catSelect = document.getElementById('publicCategoryFilter');
+      const sortSelect = document.getElementById('publicSortFilter');
+      if (searchInput) searchInput.value = '';
+      if (catSelect) catSelect.value = 'ALL';
+      if (sortSelect) sortSelect.value = 'upcoming';
+      renderHomeFeed();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      renderHomeFeed();
+      const modalTitle = document.querySelector('#exportGuestsModal h3');
+      if (modalTitle) {
+        modalTitle.innerHTML = `<img src="${UI_ICONS.download}" class="inline-icon" alt="Convidados" /> Lista de Presença, Check-in & Fila de Espera`;
+      }
+    });
+  </script>
+</body>
+</html>
