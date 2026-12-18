@@ -15,7 +15,7 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_geh06in4BaCNp6cTgjXBjw_agI_dPad
 
 // E-mails automáticos via EmailJS (opcional; desativado por padrão)
 const EMAILJS_CONFIG = {
-  enabled: true, // false para desativar envio de e-mails
+  enabled: true,
   serviceId: "service_t90nwyj",
   templateId: "template_3bzg1gt",
   waitlistTemplateId: "SEU_TEMPLATE_ID",
@@ -776,6 +776,7 @@ async function notifyWaitlistPromotion(promotedEntry, ev) {
     }
   }
 }
+
 
 function getGuestCode() {
   return localStorage.getItem(STORAGE_KEYS.GUEST_SESSION);
@@ -2343,7 +2344,7 @@ async function unbanPersonFromEvent(eventId, banIdx) {
 }
 
 /* =========================================================
-   Gerenciador de Admins e Permissões (Exclusivo Admin Mestre)
+   Gerenciador de Admins (profiles.is_admin)
    ========================================================= */
 function injectManageAdminsModal() {
   const html = `
@@ -2357,14 +2358,14 @@ function injectManageAdminsModal() {
           Gerenciar Administradores & Permissões
         </h3>
         <p style="font-size:0.9rem; color:var(--text-secondary); margin:0.4rem 0 1rem;">
-          Exclusivo para <strong>${ADMIN_CREDENTIALS.email}</strong>: escolha quais usuários são administradores e marque exatamente as permissões de cada um. Outros admins não podem alterar estas configurações.
+          Somente administradores (profiles.is_admin no Supabase) veem esta tela. A pessoa precisa já ter conta criada no site para ser promovida a admin.
         </p>
 
         <form onsubmit="handleQuickAddUserForAdmin(event)" style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:1.2rem;">
           <input type="text" id="newAdminUserName" class="form-control" style="flex:1; min-width:160px;" placeholder="Nome do usuário" required />
           <input type="email" id="newAdminUserEmail" class="form-control" style="flex:1; min-width:180px;" placeholder="email@usuario.com" required />
-          <input type="password" id="newAdminUserPass" class="form-control" style="width:140px;" placeholder="Senha inicial" required />
-          <button type="submit" class="btn btn-primary btn-sm">+ Cadastrar & Tornar Admin</button>
+          
+          <button type="submit" class="btn btn-primary btn-sm">+ Tornar Admin (já cadastrado)</button>
         </form>
 
         <div id="adminsUsersListContainer"></div>
@@ -2376,7 +2377,7 @@ function injectManageAdminsModal() {
 
 function openManageAdminsModal() {
   if (!isMasterAdmin()) {
-    showToast('Apenas o Admin Mestre (boralaeventosnet@gmail.com) pode gerenciar outros admins.');
+    showToast('Apenas administradores podem gerenciar outros admins.');
     return;
   }
   renderManageAdminsList();
@@ -2387,144 +2388,61 @@ function closeManageAdminsModal() {
   document.getElementById('manageAdminsModal')?.classList.remove('open');
 }
 
-function handleQuickAddUserForAdmin(e) {
+async function handleQuickAddUserForAdmin(e) {
   e.preventDefault();
-  if (!isMasterAdmin()) return;
-
-  const name = document.getElementById('newAdminUserName').value.trim();
+  if (!isAdminUser()) return;
   const email = document.getElementById('newAdminUserEmail').value.trim().toLowerCase();
-  const pass = document.getElementById('newAdminUserPass').value;
-
-  const users = getUsersList();
-  const existing = users.find((u) => u.email.toLowerCase() === email);
-
-  if (existing) {
-    existing.isAdmin = true;
-    existing.permissions = existing.permissions || {
-      canViewPrivate: true,
-      canEditEvents: true,
-      canDeleteEvents: false,
-      canManageAttendees: true
-    };
-  } else {
-    users.push({
-      name,
-      email,
-      pass,
-      role: 'admin_delegated',
-      isAdmin: true,
-      receiveEmails: true,
-      permissions: {
-        canViewPrivate: true,
-        canEditEvents: true,
-        canDeleteEvents: false,
-        canManageAttendees: true
-      }
-    });
+  const target = getUsersList().find((u) => u.email.toLowerCase() === email);
+  if (!target) {
+    showToast('Nenhuma conta com este e-mail. Peça para a pessoa se cadastrar no site primeiro.');
+    return;
   }
-
-  saveUsersList(users);
-  pushToCloudJSON();
+  const { error } = await sb.rpc('set_user_admin', { p_user_id: target.id, p_is_admin: true });
+  if (error) { showToast('Erro ao promover admin: ' + error.message); return; }
   e.target.reset();
+  await loadDataFromSupabase();
   renderManageAdminsList();
   showToast(`Permissões de Admin ativadas para ${email}!`);
 }
 
 function renderManageAdminsList() {
   const container = document.getElementById('adminsUsersListContainer');
-  const users = getUsersList().filter(
-    (u) => u.email.toLowerCase() !== ADMIN_CREDENTIALS.email.toLowerCase()
-  );
-
+  const me = getCurrentUser();
+  const users = getUsersList().filter((u) => !me || u.id !== me.id);
   if (users.length === 0) {
-    container.innerHTML = `<p style="color:var(--text-secondary);">Nenhum outro usuário cadastrado ainda. Use os campos acima para adicionar alguém.</p>`;
+    container.innerHTML = `<p style="color:var(--text-secondary);">Nenhum outro usuário cadastrado ainda.</p>`;
     return;
   }
-
-  container.innerHTML = users
-    .map((u) => {
-      const perms = u.permissions || {
-        canViewPrivate: false,
-        canEditEvents: false,
-        canDeleteEvents: false,
-        canManageAttendees: false
-      };
-
-      return `
-        <div class="admin-user-row">
-          <div style="flex:1; min-width:240px;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <strong>${u.name} <small style="color:var(--text-secondary);">(${u.email})</small></strong>
-              <label class="perm-label" style="background:${u.isAdmin ? '#DCECE0' : 'var(--bg-secondary)'}; color:#2D3436;">
-                <input type="checkbox" ${u.isAdmin ? 'checked' : ''} onchange="toggleUserAdminRole('${u.email}', this.checked)" />
-                Ativar como Admin
-              </label>
-            </div>
-
-            ${
-              u.isAdmin
-                ? `
-                <div class="perm-checkbox-group">
-                  <label class="perm-label">
-                    <input type="checkbox" ${perms.canViewPrivate ? 'checked' : ''} onchange="updateUserAdminPerm('${u.email}', 'canViewPrivate', this.checked)" />
-                    Ver Eventos Privados
-                  </label>
-                  <label class="perm-label">
-                    <input type="checkbox" ${perms.canEditEvents ? 'checked' : ''} onchange="updateUserAdminPerm('${u.email}', 'canEditEvents', this.checked)" />
-                    Editar Eventos & Limite de Vagas
-                  </label>
-                  <label class="perm-label">
-                    <input type="checkbox" ${perms.canDeleteEvents ? 'checked' : ''} onchange="updateUserAdminPerm('${u.email}', 'canDeleteEvents', this.checked)" />
-                    Excluir Eventos
-                  </label>
-                  <label class="perm-label">
-                    <input type="checkbox" ${perms.canManageAttendees ? 'checked' : ''} onchange="updateUserAdminPerm('${u.email}', 'canManageAttendees', this.checked)" />
-                    Confirmar / Remover Pessoas / Portaria
-                  </label>
-                </div>
-              `
-                : ''
-            }
-          </div>
+  container.innerHTML = users.map((u) => `
+    <div class="admin-user-row">
+      <div style="flex:1; min-width:240px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong>${u.name} <small style="color:var(--text-secondary);">(${u.email})</small></strong>
+          <label class="perm-label" style="background:${u.isAdmin ? '#DCECE0' : 'var(--bg-secondary)'}; color:#2D3436;">
+            <input type="checkbox" ${u.isAdmin ? 'checked' : ''} onchange="toggleUserAdminRole('${u.email}', this.checked)" />
+            Administrador
+          </label>
         </div>
-      `;
-    })
-    .join('');
+        ${u.isAdmin ? '<small style="color:var(--text-secondary);">Admin tem acesso total: ver eventos privados, editar, excluir e gerenciar convidados.</small>' : ''}
+      </div>
+    </div>`).join('');
 }
 
-function toggleUserAdminRole(email, isChecked) {
-  if (!isMasterAdmin()) return;
-  const users = getUsersList();
-  const u = users.find((item) => item.email.toLowerCase() === email.toLowerCase());
-  if (!u) return;
-
-  u.isAdmin = isChecked;
-  if (isChecked && !u.permissions) {
-    u.permissions = {
-      canViewPrivate: true,
-      canEditEvents: true,
-      canDeleteEvents: false,
-      canManageAttendees: true
-    };
-  }
-  saveUsersList(users);
-  pushToCloudJSON();
+async function toggleUserAdminRole(email, isChecked) {
+  if (!isAdminUser()) return;
+  const target = getUsersList().find((u) => u.email.toLowerCase() === email.toLowerCase());
+  if (!target) return;
+  const { error } = await sb.rpc('set_user_admin', { p_user_id: target.id, p_is_admin: !!isChecked });
+  if (error) { showToast('Erro ao atualizar admin: ' + error.message); renderManageAdminsList(); return; }
+  await loadDataFromSupabase();
   renderManageAdminsList();
-  showToast(`Status de Admin atualizado para ${u.name}.`);
+  showToast(`Status de Admin atualizado para ${target.name}.`);
 }
 
-function updateUserAdminPerm(email, permKey, isChecked) {
-  if (!isMasterAdmin()) return;
-  const users = getUsersList();
-  const u = users.find((item) => item.email.toLowerCase() === email.toLowerCase());
-  if (!u) return;
-
-  u.permissions = u.permissions || {};
-  u.permissions[permKey] = isChecked;
-  saveUsersList(users);
-  pushToCloudJSON();
-  showToast('Permissão atualizada!');
+function updateUserAdminPerm() {
+  showToast('Admin agora tem acesso total; não há permissões separadas.');
 }
+
 
 /* =========================================================
    Edição Completa de Eventos, Categorias, Horários e Limite de Convidados
@@ -2877,7 +2795,7 @@ function injectCookieConsentBanner() {
           Aviso de Cookies & Privacidade
         </strong>
         <p style="font-size:0.86rem; color:var(--text-secondary);">
-          Utilizamos cookies e armazenamento local no navegador para lembrar sua sessão, preferências de tema (claro/escuro) e facilitar a troca rápida de contas.
+          Utilizamos cookies e armazenamento local no navegador para lembrar sua sessão e preferências de tema (claro/escuro).
         </p>
       </div>
       <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
@@ -3108,7 +3026,7 @@ function injectHeaderModal() {
 
         <div style="display:flex; gap:0.5rem; margin-top:1rem;">
           <button type="button" class="btn btn-primary" style="flex:1;" onclick="closeAccountSwitcherModal(); openHeaderModal('login');">
-            + Entrar com Outra Conta
+            Entrar com Outra Conta
           </button>
           <button type="button" class="btn btn-secondary" onclick="logoutUser(); closeAccountSwitcherModal();">
             Sair da Conta Atual
@@ -3147,7 +3065,7 @@ function renderSavedAccountsList() {
     }
   }
 
-const buildHTML = () => '';
+  const buildHTML = () => '';
 
   if (container1) container1.innerHTML = buildHTML();
   if (container2) container2.innerHTML = buildHTML();
