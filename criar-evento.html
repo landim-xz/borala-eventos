@@ -736,8 +736,7 @@
         bannedAttendees: []
       };
 
-      const events = getInitialEvents();
-      events.unshift(newEvent);
+      const events = [newEvent, ...getInitialEvents()];
       await saveEvents(events);
 
       showToast(`Evento criado! Código: ${newEvent.code}`);

@@ -472,7 +472,7 @@ async function saveEvents(events) {
   const nextIds = new Set(events.map((e) => e.id));
 
   for (const ev of events) {
-    if (!cachedIds.has(ev.id)) {
+    if (!cachedIds.has(ev.id) || String(ev.id).startsWith('evt-')) {
       if (!user) throw new Error('Faça login para criar eventos.');
       const row = await insertEventRow(ev, user.id);
       // O organizador já entra confirmado, como na versão original.
